@@ -55,8 +55,8 @@
           <dependency><groupId>com.guardsquare</groupId><artifactId>proguard-core</artifactId><version>9.3.2</version></dependency>
         </dependencies>
         <configuration>
-          <injar>${project.build.directory}/${project.build.finalName}.jar</injar>
-          <outjar>${project.build.directory}/${project.build.finalName}-proguard.jar</outjar>
+          <injar>${project.build.finalName}.jar</injar>
+          <outjar>${project.build.finalName}-proguard.jar</outjar>
           <obfuscate>true</obfuscate><includeDependency>false</includeDependency>
           <libs>
             <lib>${java.home}/jmods/java.base.jmod</lib>
