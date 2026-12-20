@@ -1,0 +1,2 @@
+-keep class ru.nsu.glushko.lab06.KeepExamples
+-keep class ru.nsu.glushko.lab06.KeepExamples$Preserved

@@ -1,0 +1,1 @@
+-keepclassmembers class * { public java.lang.String run(); }

@@ -1,0 +1,2 @@
+package ru.nsu.glushko.lab07;
+public final class AgentDemo{@Trace public static String greet(String name){return "Hello, "+name;}@Trace public static int sometimesFails(){if(System.nanoTime()%3!=0)throw new IllegalStateException("retry demo");return 7;}public static void main(String[]a){System.out.println(greet("Java"));try{System.out.println(sometimesFails());}catch(Exception e){System.out.println("Expected failure: "+e);}}}

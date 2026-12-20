@@ -1,2 +1,0 @@
-package ru.nsu.glushko.lab06;
-public final class KeepExamples{public static void main(String[]a){System.out.println(new Preserved().run());}public static final class Preserved{public String run(){return "kept";}}}

@@ -1,0 +1,6 @@
+Manifest-Version: 1.0
+Premain-Class: ru.nsu.glushko.lab07.TracingAgent
+Agent-Class: ru.nsu.glushko.lab07.TracingAgent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
+
