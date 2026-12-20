@@ -1,44 +1,19 @@
 # Лабораторная 07. Java Agent и инструментирование байткода
 
-## Цель
-Изучить Instrumentation API, агенты JVM и преобразование class-файлов с помощью Javassist.
+## Что реализовано
+Сборка создаёт self-contained *-agent.jar с Javassist и manifest Premain-Class/Agent-Class. TracingAgent поддерживает premain и agentmain. Transformer меняет только методы с @Trace: переносит тело исходного метода в implementation method и устанавливает wrapper.
 
-## Теория
+Wrapper пишет ENTER/EXIT, аргументы и elapsed nanoseconds, повторяет вызов до трёх раз при Throwable и затем пробрасывает исходное исключение. CI проверяет как стартовое подключение -javaagent, так и динамический Attach API (agentmain).
 
-Java Agent — JAR, который подключается к JVM и получает API инструментирования. Он может анализировать и преобразовывать классы при загрузке, а при поддержке JVM — и после загрузки.
+## Запуск
+~~~bash
+mvn -B package
+java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar \
+  -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo
+java --add-modules jdk.attach -Djdk.attach.allowAttachSelf=true \
+  -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar \
+  ru.nsu.glushko.lab07.AgentAttachDemo target/java2026-labs-1.0-SNAPSHOT-agent.jar
+~~~
 
-- **premain** запускается при старте JVM с -javaagent:agent.jar.
-- **agentmain** — точка входа для динамической загрузки агента через Attach API.
-- **Instrumentation** — API для регистрации transformer и управления инструментированием.
-- **ClassFileTransformer** — получает байты класса и может вернуть преобразованные байты.
-
-Javassist позволяет находить методы/аннотации и вставлять код. Например, методы с @Trace можно обернуть логированием аргументов и времени выполнения.
-
-Для измерения длительности используют System.nanoTime(): он предназначен для измерения прошедшего времени, в отличие от календарного currentTimeMillis().
-
-### Риски трансформации
-Ошибки в bytecode могут привести к VerifyError или сбою загрузки. Нужно учитывать classloader, повторную трансформацию, исключения, рекурсию и стоимость инструментирования. Не следует бездумно трансформировать все классы.
-
-## Что показать
-1. Manifest с Premain-Class/Agent-Class.
-2. Метод, помеченный @Trace.
-3. Код transformer, который находит нужный метод и модифицирует его.
-4. Запуск с -javaagent и результат логирования.
-5. Разницу premain и agentmain.
-
-## Важное замечание по проекту
-Для реального запуска проверьте, что собранный JAR содержит корректный manifest и необходимые зависимости Javassist. Наличие исходника агента и manifest-файла ещё не гарантирует правильную упаковку исполняемого agent JAR.
-
-## Вопросы на защите
-
-**Что такое Java Agent?** JAR с premain/agentmain, получающий Instrumentation API для анализа или трансформации классов.
-
-**Когда вызывается premain?** При запуске JVM с параметром -javaagent, до main приложения.
-
-**Что делает ClassFileTransformer?** Получает байты загружаемого/переопределяемого класса и может вернуть изменённую версию.
-
-**Чем nanoTime лучше currentTimeMillis?** Он предназначен для измерения интервалов и не зависит от коррекции календарных часов.
-
-**Что такое Attach API?** Механизм подключения к уже работающей JVM, в частности для динамической загрузки агента.
-
-**Почему агент может повлиять на программу?** Он меняет bytecode и добавляет накладные расходы; некорректная трансформация нарушает поведение или загрузку класса.
+## Теория и ограничения
+premain вызывается при старте с -javaagent; agentmain — при динамической загрузке через Attach API. ClassFileTransformer получает байты class-файла, Javassist анализирует аннотации и генерирует wrapper. Retry увеличивает число попыток и может повторно выполнить побочные эффекты, поэтому подходит не всем операциям.

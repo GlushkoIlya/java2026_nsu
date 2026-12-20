@@ -2,85 +2,133 @@ package ru.nsu.glushko.lab08;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Profiler workload: sleeping, CPU, lock contention and short-lived allocation. */
+/**
+ * Exact lab workload: 100 thread starts, 100 interrupts, then repeat; two call cascades run concurrently.
+ * Use --profile for the smaller CPU/sleep/monitor/allocation workload used in JFR tutorials.
+ */
 public final class ThreadPuzzle {
+    private static volatile long checksum;
     private static volatile byte[] allocationSink;
     private ThreadPuzzle() {}
 
     public static void main(String[] args) throws InterruptedException {
-        boolean forever = List.of(args).contains("--forever");
-        int seconds = 15;
-        for (String arg : args)
-            if (arg.startsWith("--seconds=")) seconds = Integer.parseInt(arg.substring("--seconds=".length()));
-        if (seconds <= 0) throw new IllegalArgumentException("--seconds must be positive");
-
-        ExecutorService workers = Executors.newFixedThreadPool(6, new NamedThreadFactory());
-        Object lock = new Object();
-        AtomicLong checksum = new AtomicLong();
-        List<Future<?>> tasks = new ArrayList<>();
-        tasks.add(workers.submit(ThreadPuzzle::sleepingTask));
-        tasks.add(workers.submit(() -> cpuTask(checksum)));
-        tasks.add(workers.submit(() -> lockTask(lock)));
-        tasks.add(workers.submit(() -> lockTask(lock)));
-        tasks.add(workers.submit(() -> allocationTask(checksum)));
-        tasks.add(workers.submit(() -> allocationTask(checksum)));
-
-        System.out.println("Profiler workload started: sleeping, CPU, monitor contention and allocation.");
-        try {
-            if (forever) new CountDownLatch(1).await();
-            else Thread.sleep(TimeUnit.SECONDS.toMillis(seconds));
-        } finally {
-            tasks.forEach(task -> task.cancel(true));
-            workers.shutdownNow();
-            if (!workers.awaitTermination(5, TimeUnit.SECONDS))
-                System.err.println("Some profiler workers did not stop within 5 seconds");
+        if (List.of(args).contains("--profile")) {
+            ProfilerWorkload.run(args);
+            return;
         }
-        System.out.println("Profiler workload stopped; checksum=" + checksum.get());
+        runLifecycle();
     }
 
-    private static void sleepingTask() {
+    private static void runLifecycle() throws InterruptedException {
+        AtomicLong sequence = new AtomicLong();
+        Thread aWorker = new Thread(() -> periodic("a", ThreadPuzzle::a), "cascade-a");
+        Thread bWorker = new Thread(() -> periodic("b", ThreadPuzzle::b), "cascade-b");
+        aWorker.setDaemon(true);
+        bWorker.setDaemon(true);
+        aWorker.start();
+        bWorker.start();
+
+        List<Thread> sleepers = new ArrayList<>(100);
+        long step = 0;
         while (!Thread.currentThread().isInterrupted()) {
-            try { Thread.sleep(800); }
+            if (step < 100) {
+                long id = sequence.incrementAndGet();
+                Thread sleeper = new Thread(ThreadPuzzle::sleepUntilInterrupted, "lifecycle-sleeper-" + id);
+                sleeper.setDaemon(true);
+                sleepers.add(sleeper);
+                sleeper.start();
+            } else {
+                int index = sleepers.size() - 1;
+                if (index >= 0) {
+                    Thread sleeper = sleepers.remove(index);
+                    sleeper.interrupt();
+                    sleeper.join(1_000);
+                }
+            }
+            step = (step + 1) % 200;
+            Thread.sleep(100);
+        }
+    }
+
+    private static void sleepUntilInterrupted() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try { Thread.sleep(60_000); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         }
     }
 
-    private static void cpuTask(AtomicLong checksum) {
-        long value = 1;
+    private static void periodic(String name, Runnable task) {
         while (!Thread.currentThread().isInterrupted()) {
-            value = value * 1664525 + 1013904223;
-            checksum.lazySet(value);
+            long started = System.nanoTime();
+            task.run();
+            long elapsed = System.nanoTime() - started;
+            System.out.println(name + " cascade finished in " + TimeUnit.NANOSECONDS.toMillis(elapsed) + " ms");
+            try { Thread.sleep(1_000); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         }
     }
 
-    private static void lockTask(Object lock) {
-        while (!Thread.currentThread().isInterrupted()) {
-            synchronized (lock) {
-                try { Thread.sleep(25); }
-                catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
+    static void a() { sleep(1_000); a1(); }
+    static void a1() { sleep(2_000); a2(); }
+    static void a2() { sleep(3_000); }
+
+    static void b() { multiplyLoop(); b1(); }
+    static void b1() { multiplyLoop(); b2(); }
+    static void b2() { multiplyLoop(); }
+
+    private static void multiplyLoop() {
+        double value = ThreadLocalRandom.current().nextDouble();
+        for (int i = 0; i < 100_000; i++) {
+            value *= ThreadLocalRandom.current().nextDouble(0.5, 1.5);
+            if ((i & 1023) == 0) Thread.yield();
+        }
+        checksum = Double.doubleToRawLongBits(value);
+    }
+
+    private static void sleep(long millis) {
+        try { Thread.sleep(millis); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+    }
+
+    private static final class ProfilerWorkload {
+        static void run(String[] args) throws InterruptedException {
+            int seconds = 15;
+            boolean forever = List.of(args).contains("--forever");
+            for (String arg : args) if (arg.startsWith("--seconds="))
+                seconds = Integer.parseInt(arg.substring("--seconds=".length()));
+            AtomicLong allocated = new AtomicLong();
+            Object monitor = new Object();
+            List<Thread> workers = List.of(
+                    worker("sleep", () -> sleep(500)),
+                    worker("cpu", () -> { for (int i = 0; i < 200_000; i++) allocated.addAndGet(i); }),
+                    worker("lock-1", () -> { synchronized (monitor) { sleep(25); } }),
+                    worker("lock-2", () -> { synchronized (monitor) { sleep(25); } }),
+                    worker("allocation", () -> {
+                        byte[] bytes = new byte[64 * 1024];
+                        bytes[0] = 1;
+                        allocationSink = bytes;
+                        allocated.addAndGet(bytes[0]);
+                    })
+            );
+            workers.forEach(Thread::start);
+            try {
+                if (forever) new CountDownLatch(1).await();
+                else Thread.sleep(TimeUnit.SECONDS.toMillis(seconds));
+            } finally {
+                workers.forEach(Thread::interrupt);
+                for (Thread worker : workers) worker.join(2_000);
             }
         }
-    }
 
-    private static void allocationTask(AtomicLong checksum) {
-        while (!Thread.currentThread().isInterrupted()) {
-            byte[] sample = new byte[64 * 1024];
-            sample[0] = (byte) checksum.get();
-            allocationSink = sample; // Escape the array so the JIT cannot eliminate the allocation.
-            checksum.addAndGet(sample[0] + 1);
-        }
-    }
-
-    private static final class NamedThreadFactory implements ThreadFactory {
-        private final AtomicLong sequence = new AtomicLong();
-        @Override public Thread newThread(Runnable task) {
-            return new Thread(task, "profiler-worker-" + sequence.incrementAndGet());
+        private static Thread worker(String name, Runnable action) {
+            return new Thread(() -> {
+                while (!Thread.currentThread().isInterrupted()) action.run();
+            }, "profile-" + name);
         }
     }
 }

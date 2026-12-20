@@ -8,22 +8,34 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javassist.version>3.30.2-GA</javassist.version>
+    <errorprone.version>2.27.0</errorprone.version>
   </properties>
   <dependencies>
     <dependency><groupId>org.javassist</groupId><artifactId>javassist</artifactId><version>${javassist.version}</version></dependency>
+    <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>${errorprone.version}</version></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
   </dependencies>
   <build>
     <plugins>
       <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version>
+        <executions>
+          <execution><id>add-gson-library-sources</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
+            <configuration><sources><source>${project.basedir}/vendor/gson/gson/src/main/java</source></sources></configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version>
-        <configuration><release>17</release><parameters>true</parameters></configuration>
+        <configuration>
+          <release>17</release><parameters>true</parameters>
+          <excludes><exclude>**/module-info.java</exclude></excludes>
+          <compilerArgs><arg>--add-modules</arg><arg>jdk.attach</arg></compilerArgs>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version>
-        <configuration>
-          <argLine>-Djava.library.path=${project.build.directory}/native</argLine>
-        </configuration>
+        <configuration><argLine>-Djava.library.path=${project.build.directory}/native</argLine></configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
@@ -49,27 +61,49 @@
       </plugin>
       <plugin>
         <groupId>com.github.wvengen</groupId><artifactId>proguard-maven-plugin</artifactId><version>2.7.0</version>
-        <executions><execution><id>proguard-lab06</id><phase>verify</phase><goals><goal>proguard</goal></goals></execution></executions>
+        <executions>
+          <execution><id>proguard-no-op</id><phase>verify</phase><goals><goal>proguard</goal></goals>
+            <configuration><outjar>${project.build.finalName}-proguard-no-op.jar</outjar><proguardInclude>${project.basedir}/proguard/00-no-op.pro</proguardInclude></configuration>
+          </execution>
+          <execution><id>proguard-full</id><phase>verify</phase><goals><goal>proguard</goal></goals>
+            <configuration><outjar>${project.build.finalName}-proguard-full.jar</outjar><proguardInclude>${project.basedir}/proguard/01-full.pro</proguardInclude></configuration>
+          </execution>
+          <execution><id>proguard-keep-classes</id><phase>verify</phase><goals><goal>proguard</goal></goals>
+            <configuration><outjar>${project.build.finalName}-proguard-keep-classes.jar</outjar><proguardInclude>${project.basedir}/proguard/02-keep-classes.pro</proguardInclude></configuration>
+          </execution>
+          <execution><id>proguard-keep-method-name</id><phase>verify</phase><goals><goal>proguard</goal></goals>
+            <configuration><outjar>${project.build.finalName}-proguard-keep-method-name.jar</outjar><proguardInclude>${project.basedir}/proguard/03-keep-method-name.pro</proguardInclude></configuration>
+          </execution>
+          <execution><id>proguard-keep-signature</id><phase>verify</phase><goals><goal>proguard</goal></goals>
+            <configuration><outjar>${project.build.finalName}-proguard-keep-signature.jar</outjar><proguardInclude>${project.basedir}/proguard/04-keep-signature.pro</proguardInclude></configuration>
+          </execution>
+        </executions>
         <dependencies>
           <dependency><groupId>com.guardsquare</groupId><artifactId>proguard-base</artifactId><version>7.9.1</version></dependency>
           <dependency><groupId>com.guardsquare</groupId><artifactId>proguard-core</artifactId><version>9.3.2</version></dependency>
         </dependencies>
         <configuration>
           <injar>${project.build.finalName}.jar</injar>
-          <outjar>${project.build.finalName}-proguard.jar</outjar>
           <obfuscate>true</obfuscate><includeDependency>false</includeDependency>
           <libs>
             <lib>${java.home}/jmods/java.base.jmod</lib>
+            <lib>${java.home}/jmods/java.instrument.jmod</lib>
+            <lib>${java.home}/jmods/jdk.attach.jmod</lib>
+            <lib>${java.home}/jmods/java.management.jmod</lib>
+            <lib>${java.home}/jmods/java.sql.jmod</lib>
+            <lib>${java.home}/jmods/jdk.unsupported.jmod</lib>
             <lib>${settings.localRepository}/org/javassist/javassist/${javassist.version}/javassist-${javassist.version}.jar</lib>
+            <lib>${settings.localRepository}/com/google/errorprone/error_prone_annotations/${errorprone.version}/error_prone_annotations-${errorprone.version}.jar</lib>
           </libs>
-          <proguardInclude>${project.basedir}/proguard/lab06.pro</proguardInclude>
         </configuration>
       </plugin>
       <plugin>
         <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.12</version>
         <executions>
           <execution><goals><goal>prepare-agent</goal></goals></execution>
-          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals><configuration><includes><include>ru/nsu/glushko/**</include></includes></configuration></execution>
+          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals>
+            <configuration><includes><include>ru/nsu/glushko/**</include><include>com/google/gson/**</include></includes></configuration>
+          </execution>
         </executions>
       </plugin>
       <plugin>

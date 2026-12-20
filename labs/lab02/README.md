@@ -1,29 +1,33 @@
 # Лабораторная 02. Heap dump и thread dump
 
-## Цель
-Научиться создавать и анализировать heap dump и thread dump, находить GC roots, удерживающие ссылки и состояния потоков.
+## Что реализовано
+HeapAndThreadsDemo создаёт singleton, десять Bean с примитивами, строками, массивами, ArrayList, self-ссылкой и циклическими ссылками. Каждый спящий поток удерживает ссылку на singleton и собственный Bean. Аргумент --oom включает вредный поток аллокации массивов.
+
+## Запуск
+~~~bash
+mvn -B package
+java -Xms64m -Xmx256m -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo
+~~~
+После вывода PID в другом терминале:
+~~~bash
+jmap -dump:live,format=b,file=heap.hprof <pid>
+jstack -l <pid> > threads.txt
+jcmd <pid> VM.version
+jcmd <pid> GC.class_histogram
+jcmd <pid> Thread.print
+jconsole <pid>
+~~~
+Дополнительная последовательность и разбор MAT — в docs/lab02-diagnostics.md.
+
+## OOM и heap dump
+Запускайте только в отдельном процессе:
+~~~bash
+mkdir -p target/oom
+java -Xms16m -Xmx64m -XX:+HeapDumpOnOutOfMemoryError \
+  -XX:HeapDumpPath=target/oom/heap-after-oom.hprof \
+  -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo --oom
+~~~
+Ожидаемое завершение — OutOfMemoryError и HPROF файл. В MAT найдите byte[], dominator tree, пути от GC Roots и удерживающий список. В thread dump найдите heap-sleeper-* в TIMED_WAITING.
 
 ## Теория
-Heap dump — снимок объектов Java heap. В анализаторе памяти полезно смотреть dominator tree, retained heap, incoming/outgoing references и пути от GC roots. Retained size показывает память, которая может стать недостижимой при удалении объекта-доминатора; shallow size — только размер самого объекта.
-
-Thread dump — снимок потоков и их стеков. Состояния RUNNABLE, BLOCKED, WAITING и TIMED_WAITING помогают понять, исполняется ли поток, ждёт монитор или ожидает событие.
-
-## Практика
-HeapAndThreadsDemo создаёт связанный цикл объектов, удерживаемый static GC root, и несколько потоков ожидания. По умолчанию программа остаётся работать для подключения анализатора. Аргумент --seconds=N ограничивает время. Аргумент --oom намеренно вызывает OutOfMemoryError — используйте его только в отдельном процессе с небольшим -Xmx.
-
-## Команды
-~~~bash
-java -Xms64m -Xmx256m -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo
-jcmd <pid> GC.heap_dump heap.hprof
-jcmd <pid> Thread.print
-jcmd <pid> GC.class_histogram
-~~~
-
-## Вопросы на защите
-**Что такое GC root?** Корень достижимости, например ссылка из static-поля, активного stack frame или JNI global reference.
-
-**Shallow vs retained size?** Shallow — размер одного объекта; retained — объём, который перестал бы быть достижимым при удалении выбранного объекта.
-
-**Почему цикл объектов не обязательно утечка?** GC собирает циклы, если они недостижимы от GC roots.
-
-**Что искать при deadlock?** Циклическое ожидание мониторов; jcmd Thread.print обычно показывает блокировки и deadlock report.
+Shallow size включает сам объект; retained size — всё, что станет недостижимым при удалении доминатора. Цикл ссылок не является утечкой, если на него нет пути от GC Roots. jmap/jcmd снимают heap dump, jstack/jcmd Thread.print — thread dump, jconsole показывает live-мониторинг JVM.

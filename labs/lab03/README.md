@@ -1,57 +1,23 @@
 # Лабораторная 03. JNI и native memory
 
-## Цель
-Понять границу Java/C, научиться объявлять native методы, генерировать JNI headers и управлять памятью на стороне C.
+## Что реализовано
+Bean содержит примитивные типы, String, ссылку на Bean, массивы примитивов и объектов. JNI-примеры реализуют String.length в UTF-16 code units, вызов Java-метода из C, изменение поля объекта, выделение/освобождение 1 KiB и native struct, управляемую Java-ошибку через цепочку native-функций, native crash call chain и отдельный native OOM-режим.
 
-## Теория
-
-JNI (Java Native Interface) — стандартный интерфейс взаимодействия Java-кода с native-кодом. В Java метод объявляется с ключевым словом native; реализация находится в динамической библиотеке.
-
-### Цикл сборки
-1. Объявить native method в Java.
-2. Скомпилировать класс и сгенерировать header командой javac -h.
-3. Реализовать функцию на C по сигнатуре header.
-4. Собрать shared library: .so на Linux, .dylib на macOS.
-5. Загрузить библиотеку через System.loadLibrary.
-
-JNI использует собственные типы: jint, jlong, jboolean, jstring, jobject. Для строк и массивов используются функции JNI API. Полученные буферы нужно освобождать соответствующей JNI-функцией.
-
-### JNIEnv и ссылки
-JNIEnv* предоставляет таблицу JNI-функций для текущего потока. Local references действуют ограниченное время и не должны сохраняться между вызовами. Для длительного хранения применяют global references и позже вызывают DeleteGlobalRef.
-
-### Native memory
-Память, выделенная malloc, находится вне Java heap. GC не вызывает автоматически free для таких блоков. Нужно обеспечить освобождение каждого выделенного ресурса, в том числе при ошибках. Неверные указатели и выход за границы массива могут уронить всю JVM.
-
-## Что показать
-- Native-объявление в Java и соответствующую функцию C.
-- Сгенерированный JNI header.
-- Сборку библиотеки и её загрузку.
-- Путь выделения и освобождения native memory.
-
-## Команды
+## Сборка и безопасная демонстрация
 ~~~bash
 bash native/build.sh
-java -Djava.library.path=target/native -cp target/classes \
-  ru.nsu.glushko.lab03.NativeDemo
+java -Djava.library.path=target/native -cp target/classes ru.nsu.glushko.lab03.NativeDemo
 ~~~
+javac -h генерирует JNI headers в target/generated-sources/jni. Native build содержит debug symbols (-g) и frame pointers; Linux stack traces можно сопоставлять с исходниками через addr2line и gdb.
 
-## Что нужно уметь объяснить
-- Для чего нужен JNI header.
-- Чем JNI-типы отличаются от C-типов.
-- Кто освобождает память malloc.
-- Что такое local/global reference.
-- Почему native crash завершает процесс JVM.
+## Native crash и OOM
+Crash демонстрация завершает только отдельный Java процесс:
+~~~bash
+bash scripts/run_native_crash.sh
+~~~
+После падения изучите hs_err_pid*.log и core dump в gdb; для символизации адресов используйте addr2line на liblab03.so. Не запускайте в IDE-процессе с несохранённой работой. NativeOomDemo намеренно удерживает native allocations и должен запускаться только в disposable container/VM с жёстким лимитом памяти.
 
-## Вопросы на защите
+NativeDemo печатает Runtime метрики до и после malloc(1 KiB). Runtime.xxxMemory() измеряет Java heap и не обязан отражать native allocation.
 
-**Зачем javac -h?** Генерирует header с правильными именами и сигнатурами JNI-функций.
-
-**Кто освобождает malloc-память?** Native-код обязан вызвать free; Java GC этой памятью не управляет.
-
-**Что такое JNIEnv*?** Интерфейсная таблица JNI-функций, доступная текущему native-вызову.
-
-**Можно ли хранить local reference надолго?** Нет, для долгого хранения нужна global reference.
-
-**Как обработать Java exception из C?** Использовать JNI API, например ExceptionCheck/ThrowNew, а не пытаться передать исключение обычным return.
-
-**Почему JNI опасен?** C не обеспечивает автоматические проверки границ и безопасности указателей; ошибка может повредить память JVM.
+## Теория
+JNIEnv* — таблица JNI API текущего потока. Local references живут в рамках вызова, длительные ссылки требуют GlobalRef. Native memory не освобождается Java GC автоматически: соответствующий free обязателен. Некорректные указатели могут завершить весь процесс JVM.

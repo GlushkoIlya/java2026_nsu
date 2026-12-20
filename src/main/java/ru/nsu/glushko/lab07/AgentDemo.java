@@ -1,22 +1,22 @@
 package ru.nsu.glushko.lab07;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 public final class AgentDemo {
+    private static final AtomicInteger ATTEMPTS = new AtomicInteger();
     private AgentDemo() {}
 
     @Trace
     public static String greet(String name) { return "Hello, " + name; }
 
     @Trace
-    public static int sometimesFails() {
-        if (System.nanoTime() % 3 != 0) throw new IllegalStateException("intentional demo exception");
-        return 7;
+    public static String retriesTwice() {
+        if (ATTEMPTS.incrementAndGet() < 3) throw new IllegalStateException("retry me");
+        return "succeeded after three attempts";
     }
 
     public static void main(String[] args) {
         System.out.println(greet("Java"));
-        try { System.out.println(sometimesFails()); }
-        catch (IllegalStateException expected) {
-            System.out.println("Observed original exception: " + expected.getMessage());
-        }
+        System.out.println(retriesTwice());
     }
 }

@@ -10,33 +10,74 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Validate external analysis target
+        run: bash scripts/validate_repository.sh --sources-only
       - name: Clean previous build
         run: mvn -B clean
       - name: Build JNI
         run: bash native/build.sh
-      - name: Test, package, agent and static analysis
+      - name: Test, package, ProGuard scenarios and static analysis
         run: mvn -B verify
+      - name: Validate ProGuard outputs and source corpus
+        run: bash scripts/validate_repository.sh
       - name: Inspect lab05 bytecode
         run: javap -classpath target/classes -c -v ru.nsu.glushko.lab05.BytecodeDemo > target/lab05-bytecode.txt
-      - name: Smoke-test Java agent
+      - name: Smoke-test premain Java agent
         run: |
-          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-smoke.log
-          grep -q "ENTER greet" target/agent-smoke.log
-          grep -q "EXIT greet" target/agent-smoke.log
+          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-premain.log
+          grep -q "ENTER greet args=\[Java\]" target/agent-premain.log
+          grep -q "EXIT greet args=\[Java\] elapsedNs=" target/agent-premain.log
+          grep -q "RETRY retriesTwice attempt=1" target/agent-premain.log
+          grep -q "RETRY retriesTwice attempt=2" target/agent-premain.log
+          grep -q "succeeded after three attempts" target/agent-premain.log
+      - name: Smoke-test dynamic agentmain attach
+        run: |
+          java --add-modules jdk.attach -Djdk.attach.allowAttachSelf=true \
+            -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar \
+            ru.nsu.glushko.lab07.AgentAttachDemo target/java2026-labs-1.0-SNAPSHOT-agent.jar | tee target/agent-agentmain.log
+          grep -q "TracingAgent installed" target/agent-agentmain.log
+          grep -q "ENTER greet args=\[Attach API\]" target/agent-agentmain.log
+      - name: Run isolated native crash demonstration
+        run: bash scripts/run_native_crash.sh
+      - name: Capture heap metrics and plot
+        run: |
+          java -cp target/classes ru.nsu.glushko.lab01.MemoryProbe --samples=30 --delay-ms=10 --output=target/memory.csv
+          python scripts/plot_memory.py target/memory.csv --output target/memory-usage.svg
+      - name: Smoke-test profiler workload
+        run: java -cp target/classes ru.nsu.glushko.lab08.ThreadPuzzle --profile --seconds=1
+      - name: Run bounded heap-dump demonstration
+        run: |
+          mkdir -p target/oom
+          set +e
+          java -Xms16m -Xmx32m -XX:+HeapDumpOnOutOfMemoryError \
+            -XX:HeapDumpPath=target/oom/heap-after-oom.hprof \
+            -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo --oom
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test -s target/oom/heap-after-oom.hprof
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lab-reports
           path: |
             target/site/
-            target/*proguard.jar
-            target/agent-smoke.log
+            target/*proguard-*.jar
+            target/agent-premain.log
+            target/agent-agentmain.log
             target/lab05-bytecode.txt
+            target/memory.csv
+            target/memory-usage.svg
+            target/oom/heap-after-oom.hprof
+            hs_err_pid*.log
           if-no-files-found: ignore
