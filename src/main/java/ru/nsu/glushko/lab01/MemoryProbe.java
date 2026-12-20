@@ -80,13 +80,16 @@ public final class MemoryProbe {
         Path output = Path.of("memory.csv");
         long delayMillis = 100L;
         int samples = -1;
+        boolean finiteMode = false;
         for (String arg : args) {
             if (arg.startsWith("--output=")) output = Path.of(arg.substring("--output=".length()));
             else if (arg.startsWith("--delay-ms=")) delayMillis = Long.parseLong(arg.substring("--delay-ms=".length()));
-            else if (arg.startsWith("--samples=")) samples = Integer.parseInt(arg.substring("--samples=".length()));
-            else throw new IllegalArgumentException("Unknown option: " + arg);
+            else if (arg.startsWith("--samples=")) {
+                samples = Integer.parseInt(arg.substring("--samples=".length()));
+                finiteMode = true;
+            } else throw new IllegalArgumentException("Unknown option: " + arg);
         }
-        if (samples > 0) writeCsv(output, samples, delayMillis);
+        if (finiteMode) writeCsv(output, samples, delayMillis);
         else runForever(output, delayMillis);
         System.out.println("CSV written to " + output.toAbsolutePath());
     }
