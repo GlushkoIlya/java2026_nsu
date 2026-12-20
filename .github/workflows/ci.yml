@@ -53,8 +53,29 @@ jobs:
         run: |
           java -cp target/classes ru.nsu.glushko.lab01.MemoryProbe --samples=30 --delay-ms=10 --output=target/memory.csv
           python scripts/plot_memory.py target/memory.csv --output target/memory-usage.svg
-      - name: Smoke-test profiler workload
-        run: java -cp target/classes ru.nsu.glushko.lab08.ThreadPuzzle --profile --seconds=1
+      - name: Capture live heap and thread diagnostics
+        run: |
+          java -Xms64m -Xmx256m -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo --seconds=15 > target/lab02-live.log 2>&1 &
+          PID=$!
+          sleep 2
+          jcmd "$PID" VM.version > target/lab02-vm-version.txt
+          jcmd "$PID" GC.class_histogram > target/lab02-class-histogram.txt
+          jcmd "$PID" Thread.print > target/lab02-jcmd-threads.txt
+          jstack -l "$PID" > target/lab02-jstack.txt
+          jmap -dump:live,format=b,file=target/lab02-live-heap.hprof "$PID"
+          wait "$PID"
+      - name: Capture JFR profiler recording
+        run: |
+          java -cp target/classes ru.nsu.glushko.lab08.ThreadPuzzle --profile --forever > target/lab08-profile-workload.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          sleep 1
+          jcmd "$PID" JFR.start name=lab08 settings=profile duration=5s filename="$PWD/target/lab08.jfr"
+          sleep 7
+          test -s target/lab08.jfr
+          jfr summary target/lab08.jfr > target/lab08-jfr-summary.txt
+      - name: Run full Java/C matrix benchmarks
+        run: bash scripts/run_matrix_benchmarks.sh target/matrix-benchmarks.txt
       - name: Run bounded heap-dump demonstration
         run: |
           mkdir -p target/oom
@@ -78,6 +99,16 @@ jobs:
             target/lab05-bytecode.txt
             target/memory.csv
             target/memory-usage.svg
+            target/lab02-live.log
+            target/lab02-live-heap.hprof
+            target/lab02-vm-version.txt
+            target/lab02-class-histogram.txt
+            target/lab02-jcmd-threads.txt
+            target/lab02-jstack.txt
+            target/lab08.jfr
+            target/lab08-jfr-summary.txt
+            target/lab08-profile-workload.log
+            target/matrix-benchmarks.txt
             target/oom/heap-after-oom.hprof
-            hs_err_pid*.log
+            target/native-crash/hs_err_pid*.log
           if-no-files-found: ignore
