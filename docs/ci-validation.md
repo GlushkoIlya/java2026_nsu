@@ -1,13 +1,20 @@
 # CI validation
 
-The workflow is pinned to the implementation branch and checks out the Gson 2.11.0 submodule recursively.
+The workflow checks out the pinned Gson 2.11.0 Git submodule recursively. The validation script confirms the corpus size and upstream test tree before compiling.
 
-1. Validate the Gson source corpus and upstream test tree.
-2. Run mvn clean, then build JNI headers/shared libraries.
-3. Run mvn verify: compile project + Gson sources, execute JUnit tests, package agent, run five ProGuard scenarios, PMD, SpotBugs and JaCoCo.
-4. Run javap -c -v against the lab05 demo.
-5. Smoke-test both premain (-javaagent) and agentmain (Attach API), asserting arguments, elapsed time and retry output.
-6. Generate a four-series memory CSV/SVG, smoke-test profiler load, run isolated native crash child process, and generate a bounded Java heap dump after OOM.
-7. Upload reports and demonstration outputs to artifact lab-reports.
+## Pipeline
+1. Validate Gson source corpus (main source files/lines and test Java files).
+2. Run Maven clean; generate JNI headers and Linux shared libraries.
+3. Run Maven verify: compile application and Gson source roots, run JUnit, package the Javassist agent, execute all five ProGuard scenarios, PMD, SpotBugs and JaCoCo.
+4. Verify all ProGuard output JARs and corpus dimensions.
+5. Run javap -c -v for the bytecode laboratory.
+6. Smoke-test premain and dynamic agentmain attach, asserting trace args, elapsed nanoseconds and retry attempts.
+7. Run controlled native SIGSEGV in a child JVM and require a HotSpot fatal error report.
+8. Generate max/total/free/used heap CSV and SVG.
+9. Capture a live heap dump, jstack dump, jcmd thread print and class histogram.
+10. Capture a short JFR profile of CPU/sleep/monitor/allocation workloads.
+11. Execute the full Java/C matrix benchmark at 128x128 and 1024x1024 for C -O0, -O2 and -O3; verify every output element and save medians.
+12. Run a bounded Java heap OOM process and require an HPROF file.
+13. Upload reports and all available demonstration evidence as artifact lab-reports.
 
-Native integration tests require target/native libraries built before Maven verify. Surefire receives -Djava.library.path=target/native. The native crash step is executed in a disposable child JVM; the main workflow process remains alive.
+Native integration tests require target/native libraries before Maven verify. Surefire receives -Djava.library.path=target/native. The fatal native crash is isolated in a child process, leaving the main workflow alive. The deliberate native malloc exhaustion is not run in CI; it is documented for a memory-limited container only.
