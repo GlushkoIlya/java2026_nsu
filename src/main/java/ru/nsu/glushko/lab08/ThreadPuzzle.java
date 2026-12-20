@@ -1,4 +1,84 @@
 package ru.nsu.glushko.lab08;
-import java.util.*;
-public final class ThreadPuzzle{static volatile double sink;static void pause(long n){try{Thread.sleep(n);}catch(InterruptedException e){Thread.currentThread().interrupt();}}static void a(){pause(1000);a1();}static void a1(){pause(2000);a2();}static void a2(){pause(3000);}static void b(){busy();b1();}static void b1(){busy();b2();}static void b2(){busy();}static void busy(){double x=1;Random r=new Random();for(int i=0;i<100000;i++){x*=r.nextDouble()+.5;if((i&1023)==0)Thread.yield();}sink=x;}
- public static void main(String[]z)throws Exception{Thread ta=new Thread(()->{while(!Thread.currentThread().isInterrupted())a();},"cascade-a"),tb=new Thread(()->{while(!Thread.currentThread().isInterrupted())b();},"cascade-b");ta.start();tb.start();List<Thread>list=new ArrayList<>();for(int i=0;i<100;i++){Thread t=new Thread(()->{while(!Thread.currentThread().isInterrupted())pause(60000);},"temporary-"+i);list.add(t);t.start();pause(100);}for(Thread t:list){t.interrupt();pause(100);}System.out.println("100 sleeper threads started and stopped");Thread.sleep(Long.MAX_VALUE);}}
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** Profiler workload: sleeping, CPU, lock contention and short-lived allocation. */
+public final class ThreadPuzzle {
+    private ThreadPuzzle() {}
+
+    public static void main(String[] args) throws InterruptedException {
+        boolean forever = List.of(args).contains("--forever");
+        int seconds = 15;
+        for (String arg : args)
+            if (arg.startsWith("--seconds=")) seconds = Integer.parseInt(arg.substring("--seconds=".length()));
+        if (seconds <= 0) throw new IllegalArgumentException("--seconds must be positive");
+
+        ExecutorService workers = Executors.newFixedThreadPool(6, new NamedThreadFactory());
+        Object lock = new Object();
+        AtomicLong checksum = new AtomicLong();
+        List<Future<?>> tasks = new ArrayList<>();
+        tasks.add(workers.submit(ThreadPuzzle::sleepingTask));
+        tasks.add(workers.submit(() -> cpuTask(checksum)));
+        tasks.add(workers.submit(() -> lockTask(lock)));
+        tasks.add(workers.submit(() -> lockTask(lock)));
+        tasks.add(workers.submit(() -> allocationTask(checksum)));
+        tasks.add(workers.submit(() -> allocationTask(checksum)));
+
+        System.out.println("Profiler workload started: sleeping, CPU, monitor contention and allocation.");
+        try {
+            if (forever) new CountDownLatch(1).await();
+            else Thread.sleep(TimeUnit.SECONDS.toMillis(seconds));
+        } finally {
+            tasks.forEach(task -> task.cancel(true));
+            workers.shutdownNow();
+            if (!workers.awaitTermination(5, TimeUnit.SECONDS))
+                System.err.println("Some profiler workers did not stop within 5 seconds");
+        }
+        System.out.println("Profiler workload stopped; checksum=" + checksum.get());
+    }
+
+    private static void sleepingTask() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try { Thread.sleep(800); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private static void cpuTask(AtomicLong checksum) {
+        long value = 1;
+        while (!Thread.currentThread().isInterrupted()) {
+            value = value * 1664525 + 1013904223;
+            checksum.lazySet(value);
+        }
+    }
+
+    private static void lockTask(Object lock) {
+        while (!Thread.currentThread().isInterrupted()) {
+            synchronized (lock) {
+                try { Thread.sleep(25); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void allocationTask(AtomicLong checksum) {
+        while (!Thread.currentThread().isInterrupted()) {
+            byte[] sample = new byte[64 * 1024];
+            sample[0] = (byte) checksum.get();
+            checksum.addAndGet(sample[0] + 1);
+        }
+    }
+
+    private static final class NamedThreadFactory implements ThreadFactory {
+        private final AtomicLong sequence = new AtomicLong();
+        @Override public Thread newThread(Runnable task) {
+            return new Thread(task, "profiler-worker-" + sequence.incrementAndGet());
+        }
+    }
+}
