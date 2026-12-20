@@ -9,6 +9,6 @@ mvn -B clean verify запускает:
 - SpotBugs: анализ собранных классов, включая Gson; отчёт target/site/spotbugs.html/XML.
 - JaCoCo: отчёт по классам ru/nsu/glushko/** и com/google/gson/** в target/site/jacoco/index.html.
 
-Конфигурация находится в pom.xml: PMD failOnViolation, SpotBugs effort/threshold/failOnError, JaCoCo includes задают строгость и область анализа. Отчёты являются подсказками, не доказательством отсутствия дефектов. Различайте line/branch coverage и проверяйте, что тесты не просто исполняют строки, а содержат assertions.
+Конфигурация находится в pom.xml: PMD failOnViolation, SpotBugs effort/threshold/failOnError, JaCoCo includes задают строгость и область анализа. Отчёты являются подсказками, не доказательством отсутствия дефектов. Различайте line/branch coverage и проверяйте, что тесты не просто исполняют строки, а содержат assertions. Разбор конкретных предупреждений Gson и навигация по HTML-отчётам — в docs/lab09-analysis.md.
 
 CI валидирует объём исходников Gson (не менее 1000 строк, 10 файлов) и наличие его upstream test sources, затем прикладывает отчёты. Source corpus фиксирован submodule SHA; для обновления используйте отдельный review commit.
