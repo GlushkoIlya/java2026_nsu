@@ -16,11 +16,14 @@ Gson 2.11.0 source is included as a pinned Git submodule for ДЗ-09.
 - [Лабораторная 08](labs/lab08/README.md) — многопоточность, debugger и profiler.
 - [Лабораторная 09](labs/lab09/README.md) — Gson + PMD/SpotBugs/JaCoCo.
 
-## Полезные материалы
-- [Диагностика ДЗ-02](docs/lab02-diagnostics.md)
-- [Ручной Recaf walkthrough](docs/recaf-lab05.md)
-- [Статус и границы автоматической проверки](docs/implementation-status.md)
-- [Полный benchmark 128x128/1024x1024 при -O0/-O2/-O3](scripts/run_matrix_benchmarks.sh)
-- [Построение графика памяти](scripts/plot_memory.py)
+## Практические протоколы и артефакты
+- [Heap/thread dump, MAT и jconsole](docs/lab02-diagnostics.md)
+- [Native crash, gdb и addr2line](docs/lab03-native-debugging.md)
+- [Recaf: декомпиляция и правка class-файла](docs/recaf-lab05.md)
+- [JProfiler/JFR и debugger walkthrough](docs/lab08-profiler-walkthrough.md)
+- [PMD, SpotBugs и JaCoCo reports](docs/lab09-analysis.md)
+- [Статус реализации и ограничения](docs/implementation-status.md)
+- [Benchmark 128x128/1024x1024 при -O0/-O2/-O3](scripts/run_matrix_benchmarks.sh)
+- [График четырёх heap-метрик](scripts/plot_memory.py)
 
-Ветка с реализацией: implementation/labs-01-09. Проверки и отчёты публикуются в GitHub Actions artifacts.
+Ветка с реализацией: implementation/labs-01-09. Проверки и демонстрационные материалы публикуются в GitHub Actions artifact lab-reports.
