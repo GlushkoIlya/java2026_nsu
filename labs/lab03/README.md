@@ -19,5 +19,13 @@ bash scripts/run_native_crash.sh
 
 NativeDemo печатает Runtime метрики до и после malloc(1 KiB). Runtime.xxxMemory() измеряет Java heap и не обязан отражать native allocation.
 
+Отдельный native OOM entry point запускайте только внутри disposable контейнера с жёстким лимитом памяти. Например, если target/native и target/classes собраны на Linux:
+~~~bash
+docker run --rm --memory=128m --memory-swap=128m \
+  -v "$PWD:/work" -w /work eclipse-temurin:17-jdk \
+  bash -lc 'java -Djava.library.path=target/native -cp target/classes ru.nsu.glushko.lab03.NativeOomDemo'
+~~~
+Контейнер/VM может аварийно завершить процесс или быть убит OOM killer; не выполняйте этот эксперимент на хостовом процессе без лимита.
+
 ## Теория
 JNIEnv* — таблица JNI API текущего потока. Local references живут в рамках вызова, длительные ссылки требуют GlobalRef. Native memory не освобождается Java GC автоматически: соответствующий free обязателен. Некорректные указатели могут завершить весь процесс JVM.
