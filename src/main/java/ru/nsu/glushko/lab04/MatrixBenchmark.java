@@ -15,6 +15,18 @@ public final class MatrixBenchmark {
         }
     }
 
+    static double[] multiplyJava(double[] left, double[] right, int n) {
+        if (left == null || right == null || n <= 0
+                || (long) n * n != left.length || left.length != right.length) {
+            throw new IllegalArgumentException("Matrices must be square and have n*n elements");
+        }
+        Matrix a = new Matrix(n);
+        Matrix b = new Matrix(n);
+        System.arraycopy(left, 0, a.values, 0, left.length);
+        System.arraycopy(right, 0, b.values, 0, right.length);
+        return multiplyJava(a, b).values;
+    }
+
     static Matrix multiplyJava(Matrix left, Matrix right) {
         validate(left, right);
         Matrix result = new Matrix(left.size);
