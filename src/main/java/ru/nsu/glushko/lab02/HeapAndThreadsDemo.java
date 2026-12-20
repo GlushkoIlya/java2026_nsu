@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class HeapAndThreadsDemo {
     static final class Singleton {
@@ -39,16 +40,30 @@ public final class HeapAndThreadsDemo {
 
     private static final class SleepingWorker implements Runnable {
         private final Singleton singleton;
-        private final Bean bean;
+        private final CountDownLatch beansReady;
+        private final CountDownLatch ringReady;
 
-        private SleepingWorker(Singleton singleton, Bean bean) {
+        private SleepingWorker(Singleton singleton, CountDownLatch beansReady, CountDownLatch ringReady) {
             this.singleton = singleton;
-            this.bean = bean;
+            this.beansReady = beansReady;
+            this.ringReady = ringReady;
         }
 
         @Override public void run() {
+            Bean bean = new Bean(Thread.currentThread().getName());
+            synchronized (ROOTS) {
+                ROOTS.add(bean);
+            }
+            beansReady.countDown();
+            try {
+                ringReady.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
             while (!Thread.currentThread().isInterrupted()) {
-                // Touch the references so they remain live in the worker's object graph.
+                // Keep this thread's own singleton and Bean references live while it sleeps.
                 if (singleton == null || bean == null) throw new IllegalStateException("unreachable");
                 try {
                     Thread.sleep(60_000);
@@ -59,6 +74,22 @@ public final class HeapAndThreadsDemo {
         }
     }
 
+    private static void runOomWorker() throws InterruptedException {
+        AtomicReference<OutOfMemoryError> failure = new AtomicReference<>();
+        Thread worker = new Thread(() -> {
+            List<byte[]> leak = new ArrayList<>();
+            try {
+                while (true) leak.add(new byte[1 << 20]);
+            } catch (OutOfMemoryError exhausted) {
+                failure.set(exhausted);
+            }
+        }, "oom-allocator");
+        worker.start();
+        worker.join();
+        if (failure.get() != null) throw failure.get();
+        throw new IllegalStateException("OOM worker terminated unexpectedly");
+    }
+
     public static void main(String[] args) throws Exception {
         List<String> options = Arrays.asList(args);
         int seconds = -1;
@@ -67,30 +98,28 @@ public final class HeapAndThreadsDemo {
         }
         if (seconds == 0 || seconds < -1) throw new IllegalArgumentException("--seconds must be positive");
 
-        Bean first = null;
-        Bean previous = null;
         List<Thread> workers = new ArrayList<>();
+        CountDownLatch beansReady = new CountDownLatch(10);
+        CountDownLatch ringReady = new CountDownLatch(1);
         for (int i = 0; i < 10; i++) {
-            Bean bean = new Bean("bean-" + i);
-            if (first == null) first = bean;
-            if (previous != null) previous.next = bean;
-            previous = bean;
-            ROOTS.add(bean);
-
-            Thread worker = new Thread(new SleepingWorker(Singleton.INSTANCE, bean), "heap-sleeper-" + i);
+            Thread worker = new Thread(
+                    new SleepingWorker(Singleton.INSTANCE, beansReady, ringReady), "heap-sleeper-" + i);
             worker.start();
             workers.add(worker);
         }
-        previous.next = first;
+        beansReady.await();
+        synchronized (ROOTS) {
+            for (int i = 0; i < ROOTS.size(); i++) {
+                ROOTS.get(i).next = ROOTS.get((i + 1) % ROOTS.size());
+            }
+        }
+        ringReady.countDown();
 
         try {
             System.out.println("PID=" + ProcessHandle.current().pid());
             System.out.println("Singleton=" + System.identityHashCode(Singleton.INSTANCE));
-            System.out.println("Created a rooted Bean ring and " + workers.size() + " workers.");
-            if (options.contains("--oom")) {
-                List<byte[]> leak = new ArrayList<>();
-                while (true) leak.add(new byte[1 << 20]);
-            }
+            System.out.println("Created a rooted Bean ring and " + workers.size() + " sleeping workers.");
+            if (options.contains("--oom")) runOomWorker();
             if (seconds > 0) TimeUnit.SECONDS.sleep(seconds);
             else new CountDownLatch(1).await();
         } finally {
