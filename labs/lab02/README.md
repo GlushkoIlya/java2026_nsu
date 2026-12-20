@@ -1,64 +1,29 @@
-# Лабораторная 02. Heap dump, OOME и потоки
+# Лабораторная 02. Heap dump и thread dump
 
 ## Цель
-Научиться диагностировать нехватку памяти, анализировать объекты heap и исследовать состояния потоков.
+Научиться создавать и анализировать heap dump и thread dump, находить GC roots, удерживающие ссылки и состояния потоков.
 
 ## Теория
+Heap dump — снимок объектов Java heap. В анализаторе памяти полезно смотреть dominator tree, retained heap, incoming/outgoing references и пути от GC roots. Retained size показывает память, которая может стать недостижимой при удалении объекта-доминатора; shallow size — только размер самого объекта.
 
-### OutOfMemoryError
-OOME означает, что JVM не смогла удовлетворить запрос в конкретной области памяти. Причиной может быть исчерпание Java heap, Metaspace, direct memory или native memory. Это не обязательно означает, что закончилась вся физическая RAM.
+Thread dump — снимок потоков и их стеков. Состояния RUNNABLE, BLOCKED, WAITING и TIMED_WAITING помогают понять, исполняется ли поток, ждёт монитор или ожидает событие.
 
-### Heap dump
-Heap dump — снимок объектов Java heap и ссылок между ними. При анализе важны:
-- **GC roots** — исходные точки достижимости: stack references активных потоков, static fields и внутренние ссылки JVM.
-- **Shallow size** — размер конкретного объекта.
-- **Retained size** — память, удерживаемая объектом через ссылки.
-- **Dominator** — объект, через который проходят все пути от GC roots к рассматриваемому объекту.
-
-Утечка в Java часто означает, что логически ненужные объекты всё ещё достижимы, поэтому GC не может их удалить.
-
-### Thread dump
-Thread dump содержит потоки, их состояния, стеки вызовов и информацию о блокировках. Состояния Java: NEW, RUNNABLE, BLOCKED, WAITING, TIMED_WAITING, TERMINATED. Deadlock — цикл ожидания ресурсов, из которого потоки не могут выйти.
-
-### JConsole и JMX
-JConsole показывает heap, потоки, загруженные классы, VM и MBeans. Удалённый JMX нужно настраивать безопасно: открытый без защиты JMX endpoint опасен.
-
-## Что показать
-1. Запустить OOME-сценарий в отдельном процессе с ограниченным heap.
-2. Получить heap dump и открыть его анализатором.
-3. Найти крупнейшие типы/объекты и цепочки удерживающих ссылок.
-4. Получить thread dump и объяснить состояния нескольких потоков.
-5. Показать мониторинг в JConsole.
+## Практика
+HeapAndThreadsDemo создаёт связанный цикл объектов, удерживаемый static GC root, и несколько потоков ожидания. По умолчанию программа остаётся работать для подключения анализатора. Аргумент --seconds=N ограничивает время. Аргумент --oom намеренно вызывает OutOfMemoryError — используйте его только в отдельном процессе с небольшим -Xmx.
 
 ## Команды
 ~~~bash
-java -Xmx64m -XX:+HeapDumpOnOutOfMemoryError \
-  -XX:HeapDumpPath=heap.hprof -cp target/classes \
-  ru.nsu.glushko.lab02.HeapAndThreadsDemo --oom
-
-jcmd <PID> GC.heap_dump heap.hprof
-jcmd <PID> GC.class_histogram
-jstack <PID> > threads.txt
-jcmd <PID> VM.command_line
+java -Xms64m -Xmx256m -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo
+jcmd <pid> GC.heap_dump heap.hprof
+jcmd <pid> Thread.print
+jcmd <pid> GC.class_histogram
 ~~~
 
-## Что нужно уметь объяснить
-- Разницу heap dump и thread dump.
-- Что такое GC roots и dominator.
-- Почему утечка возможна даже при наличии GC.
-- Как отличить BLOCKED от WAITING.
-- Как распознать deadlock по thread dump.
-
 ## Вопросы на защите
+**Что такое GC root?** Корень достижимости, например ссылка из static-поля, активного stack frame или JNI global reference.
 
-**Что такое GC roots?** Объекты/ссылки, от которых JVM начинает определять достижимость объектов.
+**Shallow vs retained size?** Shallow — размер одного объекта; retained — объём, который перестал бы быть достижимым при удалении выбранного объекта.
 
-**Чем heap dump отличается от thread dump?** Heap dump описывает объекты и связи; thread dump — потоки, стеки и блокировки.
+**Почему цикл объектов не обязательно утечка?** GC собирает циклы, если они недостижимы от GC roots.
 
-**Что показывает histogram классов?** Число экземпляров классов и оценку занимаемой ими памяти.
-
-**Чем BLOCKED отличается от WAITING?** BLOCKED ждёт захвата monitor; WAITING ожидает действия/сигнала без тайм-аута.
-
-**Почему GC не устраняет утечку?** Он удаляет недостижимые объекты, но не может удалить объект, на который всё ещё существует сильная ссылка.
-
-**Как найти deadlock?** Найти цикл взаимного ожидания мониторов/ресурсов в thread dump.
+**Что искать при deadlock?** Циклическое ожидание мониторов; jcmd Thread.print обычно показывает блокировки и deadlock report.
