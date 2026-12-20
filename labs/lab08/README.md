@@ -19,6 +19,8 @@ java -cp target/classes ru.nsu.glushko.lab08.ThreadPuzzle
 jcmd <pid> JFR.start name=lab08 settings=profile duration=60s filename=lab08.jfr
 ~~~
 
+Подробный сценарий по breakpoints, JProfiler Thread History/CPU/Allocation Call Trees и JFR export — в docs/lab08-profiler-walkthrough.md. CI сохраняет короткую JFR-запись из режима --profile; для полного GUI анализа подключитесь к бесконечному основному режиму.
+
 ## ProfilerPuzzle
 В репозитории есть воспроизводимый ProfilerPuzzle, принимающий username:
 ~~~bash
