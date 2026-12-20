@@ -18,10 +18,25 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version>
+        <executions>
+          <execution><id>stage-gson-sources</id><phase>generate-sources</phase><goals><goal>copy-resources</goal></goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generated-sources/gson</outputDirectory>
+              <resources>
+                <resource><directory>${project.basedir}/vendor/gson/gson/src/main/java</directory>
+                  <filtering>false</filtering><excludes><exclude>module-info.java</exclude></excludes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version>
         <executions>
-          <execution><id>add-gson-library-sources</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
-            <configuration><sources><source>${project.basedir}/vendor/gson/gson/src/main/java</source></sources></configuration>
+          <execution><id>add-gson-library-sources</id><phase>process-sources</phase><goals><goal>add-source</goal></goals>
+            <configuration><sources><source>${project.build.directory}/generated-sources/gson</source></sources></configuration>
           </execution>
         </executions>
       </plugin>
