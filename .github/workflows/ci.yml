@@ -23,6 +23,8 @@ jobs:
         run: bash native/build.sh
       - name: Test, package, agent and static analysis
         run: mvn -B verify
+      - name: Inspect lab05 bytecode
+        run: javap -classpath target/classes -c -v ru.nsu.glushko.lab05.BytecodeDemo > target/lab05-bytecode.txt
       - name: Smoke-test Java agent
         run: |
           java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-smoke.log
@@ -36,4 +38,5 @@ jobs:
             target/site/
             target/*proguard.jar
             target/agent-smoke.log
+            target/lab05-bytecode.txt
           if-no-files-found: ignore
