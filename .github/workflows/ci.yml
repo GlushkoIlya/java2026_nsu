@@ -32,6 +32,12 @@ jobs:
         run: bash scripts/validate_repository.sh
       - name: Inspect lab05 bytecode
         run: javap -classpath target/classes -c -v ru.nsu.glushko.lab05.BytecodeDemo > target/lab05-bytecode.txt
+      - name: Measure object layout with JOL
+        run: |
+          java -cp "target/classes:$HOME/.m2/repository/org/openjdk/jol/jol-core/0.17/jol-core-0.17.jar" \
+            ru.nsu.glushko.lab01.ObjectLayoutExperiment > target/lab01-object-layout.txt
+          grep -q "shallowInstanceSize=" target/lab01-object-layout.txt
+          grep -q "Reachable object graph footprint" target/lab01-object-layout.txt
       - name: Smoke-test premain Java agent
         run: |
           java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-premain.log
@@ -97,6 +103,7 @@ jobs:
             target/agent-premain.log
             target/agent-agentmain.log
             target/lab05-bytecode.txt
+            target/lab01-object-layout.txt
             target/memory.csv
             target/memory-usage.svg
             target/lab02-live.log
