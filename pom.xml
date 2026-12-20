@@ -22,9 +22,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version>
         <configuration>
-          <systemPropertyVariables>
-            <java.library.path>${project.build.directory}/native</java.library.path>
-          </systemPropertyVariables>
+          <argLine>-Djava.library.path=${project.build.directory}/native</argLine>
         </configuration>
       </plugin>
       <plugin>
