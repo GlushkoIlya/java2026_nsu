@@ -21,6 +21,15 @@ python scripts/plot_memory.py memory.csv --output=memory-usage.svg
 
 На графике покажите четыре ряда. Max обычно постоянен; total меняется ступенчато при расширении heap; free реагирует на аллокации/GC; used — разность total и free. GC может давать резкие скачки. System.gc() не гарантирует немедленную сборку.
 
+## Эмпирический эксперимент JOL
+В проект добавлен ObjectLayoutExperiment. Он печатает VM details, shallow layout пустого объекта, набора примитивных полей, одного reference field и объекта с массивами/String; затем выводит footprint/printable для достижимого графа.
+~~~bash
+mvn -B package
+java -cp "target/classes:$HOME/.m2/repository/org/openjdk/jol/jol-core/0.17/jol-core-0.17.jar" \
+  ru.nsu.glushko.lab01.ObjectLayoutExperiment
+~~~
+CI сохраняет этот вывод в target/lab01-object-layout.txt. Сравните изменения instanceSize и layout offsets; значения относятся только к текущим JDK/архитектуре/флагам.
+
 ## Алгоритм оценки размера объекта
 Для shallow size на конкретной JVM:
 1. Определите размер заголовка объекта (mark word + class pointer; учитывайте compressed class pointers).
