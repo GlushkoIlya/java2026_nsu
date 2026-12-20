@@ -39,12 +39,11 @@ public final class TracingAgent {
                 for (CtMethod method : type.getDeclaredMethods()) {
                     if (!method.hasAnnotation(Trace.class)) continue;
                     String methodName = method.getName();
-                    method.addLocalVariable("__traceStart", CtClass.longType);
-                    method.insertBefore("{ __traceStart = System.nanoTime(); "
-                            + "System.out.println(\"ENTER " + methodName + "\"); }");
+                    method.insertBefore("{ System.out.println(\"ENTER " + methodName
+                            + " ns=\" + System.nanoTime()); }");
                     // finally=true logs both normal and exceptional exits without changing semantics.
                     method.insertAfter("{ System.out.println(\"EXIT " + methodName
-                            + " ns=\" + (System.nanoTime() - __traceStart)); }", true);
+                            + " ns=\" + System.nanoTime()); }", true);
                     changed = true;
                 }
                 return changed ? type.toBytecode() : null;

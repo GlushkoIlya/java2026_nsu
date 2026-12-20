@@ -1,7 +1,6 @@
 package ru.nsu.glushko.lab04;
 
 import java.util.Arrays;
-import java.util.Random;
 
 public final class MatrixBenchmark {
     private MatrixBenchmark() {}
@@ -26,9 +25,11 @@ public final class MatrixBenchmark {
 
     public static void main(String[] args) {
         for (int n : new int[]{128, 256}) {
-            Random random = new Random(7);
             double[] a = new double[n * n], b = new double[n * n];
-            for (int i = 0; i < a.length; i++) { a[i] = random.nextDouble(); b[i] = random.nextDouble(); }
+            for (int i = 0; i < a.length; i++) {
+                a[i] = (i % 17) / 17.0;
+                b[i] = (i % 13) / 13.0;
+            }
 
             for (int i = 0; i < 3; i++) {
                 multiplyJava(a, b, n);
