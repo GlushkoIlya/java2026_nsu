@@ -1,1 +1,22 @@
-package ru.nsu.glushko.lab03;public final class NativeDemo{public static void main(String[]a){BeanDummy();}static void BeanDummy(){var b=new NativeOps.Bean();System.out.println(NativeOps.stringLength("hello"));NativeOps.updateBean(b,42);long p=NativeOps.createBox(77);try{System.out.println(b.number+" "+NativeOps.readBox(p));}finally{NativeOps.freeBox(p);}System.out.println("native allocation="+NativeOps.allocate1Kb());}}
+package ru.nsu.glushko.lab03;
+
+public final class NativeDemo {
+    private NativeDemo() {}
+
+    public static void main(String[] args) {
+        NativeOps.Bean bean = new NativeOps.Bean();
+        System.out.println("UTF-16 length: " + NativeOps.stringLength("Привет 😀"));
+        NativeOps.updateBean(bean, 42);
+
+        long box = NativeOps.createBox(77);
+        long allocation = NativeOps.allocate1Kb();
+        try {
+            System.out.println("bean.number=" + bean.number);
+            System.out.println("native box=" + NativeOps.readBox(box));
+            System.out.println("allocated address=" + allocation);
+        } finally {
+            NativeOps.freeMemory(allocation);
+            NativeOps.freeBox(box);
+        }
+    }
+}
