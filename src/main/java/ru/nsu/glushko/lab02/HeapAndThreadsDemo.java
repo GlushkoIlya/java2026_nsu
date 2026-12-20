@@ -49,14 +49,13 @@ public final class HeapAndThreadsDemo {
         }
         last.next = first;
 
-        if (options.contains("--oom")) {
-            List<byte[]> leak = new ArrayList<>();
-            while (true) leak.add(new byte[1 << 20]);
-        }
-
-        System.out.println("PID=" + ProcessHandle.current().pid());
-        System.out.println("Created " + ROOTS.size() + " rooted objects and " + workers.size() + " sleeping threads.");
         try {
+            if (options.contains("--oom")) {
+                List<byte[]> leak = new ArrayList<>();
+                while (true) leak.add(new byte[1 << 20]);
+            }
+            System.out.println("PID=" + ProcessHandle.current().pid());
+            System.out.println("Created " + ROOTS.size() + " rooted objects and " + workers.size() + " sleeping threads.");
             if (seconds > 0) TimeUnit.SECONDS.sleep(seconds);
             else new CountDownLatch(1).await();
         } finally {
