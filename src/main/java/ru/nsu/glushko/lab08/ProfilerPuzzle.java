@@ -11,7 +11,7 @@ public final class ProfilerPuzzle {
         if (args.length != 1 || args[0].isBlank()) {
             throw new IllegalArgumentException("Usage: ProfilerPuzzle <student-username>");
         }
-        int seed = Math.abs(args[0].hashCode());
+        long seed = Integer.toUnsignedLong(args[0].hashCode());
         long t1 = 100L + seed % 400;
         long t2 = 100L + (seed / 7) % 400;
         long t3 = 100L + (seed / 31) % 400;
