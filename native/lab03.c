@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <signal.h>
 #include "ru_nsu_glushko_lab03_NativeOps.h"
 
 typedef struct { jlong value; } NativeBox;
@@ -84,8 +85,9 @@ JNIEXPORT void JNICALL Java_ru_nsu_glushko_lab03_NativeOps_nativeFailureDemo
 __attribute__((noinline))
 #endif
 static void crashLevelThree(void) {
-    volatile int *invalid = (volatile int *)(uintptr_t)0;
-    *invalid = 0xDEAD;
+    /* Raise a synchronous fatal signal inside native frames so HotSpot records hs_err_pid and a C backtrace. */
+    (void)raise(SIGSEGV);
+    _Exit(128 + SIGSEGV);
 }
 #if defined(__GNUC__)
 __attribute__((noinline))
