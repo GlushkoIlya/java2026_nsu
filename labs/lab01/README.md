@@ -15,8 +15,7 @@ MemoryProbe по умолчанию работает бесконечно: вы�
 mvn -B package
 java -Xms32m -Xmx256m -cp target/classes ru.nsu.glushko.lab01.MemoryProbe --output=memory.csv --delay-ms=100
 # остановить Ctrl+C
-python -m pip install matplotlib
-python scripts/plot_memory.py memory.csv --output=memory-usage.png
+python scripts/plot_memory.py memory.csv --output=memory-usage.svg
 ~~~
 Для ограниченного теста: java -cp target/classes ru.nsu.glushko.lab01.MemoryProbe --samples=100 --delay-ms=20.
 
