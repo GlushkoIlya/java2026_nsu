@@ -13,6 +13,7 @@
   <dependencies>
     <dependency><groupId>org.javassist</groupId><artifactId>javassist</artifactId><version>${javassist.version}</version></dependency>
     <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>${errorprone.version}</version></dependency>
+    <dependency><groupId>org.openjdk.jol</groupId><artifactId>jol-core</artifactId><version>0.17</version></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
   </dependencies>
   <build>
@@ -123,6 +124,7 @@
             <lib>${java.home}/jmods/jdk.unsupported.jmod</lib>
             <lib>${settings.localRepository}/org/javassist/javassist/${javassist.version}/javassist-${javassist.version}.jar</lib>
             <lib>${settings.localRepository}/com/google/errorprone/error_prone_annotations/${errorprone.version}/error_prone_annotations-${errorprone.version}.jar</lib>
+            <lib>${settings.localRepository}/org/openjdk/jol/jol-core/0.17/jol-core-0.17.jar</lib>
           </libs>
         </configuration>
       </plugin>
