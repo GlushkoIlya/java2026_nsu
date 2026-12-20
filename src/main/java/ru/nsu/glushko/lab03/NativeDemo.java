@@ -1,0 +1,2 @@
+package ru.nsu.glushko.lab03;
+public final class NativeDemo{public static void main(String[]a){var b=new NativeOps.Bean();System.out.println(NativeOps.stringLength("hello"));NativeOps.updateBean(b,42);System.out.println("field="+b.number);long p=NativeOps.createBox(99);try{System.out.println("native struct="+NativeOps.readBox(p));}finally{NativeOps.freeBox(p);}System.out.println("malloc ptr="+NativeOps.allocate1Kb());if(a.length>0&&a[0].equals("--dangerous"))NativeOps.dangerousAllocate();}}
