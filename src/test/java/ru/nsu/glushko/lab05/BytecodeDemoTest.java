@@ -1,0 +1,1 @@
+package ru.nsu.glushko.lab05;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;class BytecodeDemoTest{@Test void bytecodeHelpers(){var v=new BytecodeDemo.Value(1);BytecodeDemo.change(v,5);assertEquals(5,BytecodeDemo.call(v));assertEquals(0,BytecodeDemo.stringLength(null));assertEquals(2,BytecodeDemo.stringLength("ab"));}}

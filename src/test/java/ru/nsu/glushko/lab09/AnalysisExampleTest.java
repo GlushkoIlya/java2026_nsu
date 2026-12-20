@@ -1,0 +1,1 @@
+package ru.nsu.glushko.lab09;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;class AnalysisExampleTest{@Test void analysisMethods(){var x=new AnalysisExample();assertEquals(3,x.sumPositive(new int[]{-1,1,2}));assertEquals(0,x.sumPositive(null));assertEquals("ok",x.normalize(" OK ").orElseThrow());assertTrue(x.normalize(" ").isEmpty());}}
