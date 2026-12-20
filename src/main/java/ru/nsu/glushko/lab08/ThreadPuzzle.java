@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** Profiler workload: sleeping, CPU, lock contention and short-lived allocation. */
 public final class ThreadPuzzle {
+    private static volatile byte[] allocationSink;
     private ThreadPuzzle() {}
 
     public static void main(String[] args) throws InterruptedException {
@@ -71,6 +72,7 @@ public final class ThreadPuzzle {
         while (!Thread.currentThread().isInterrupted()) {
             byte[] sample = new byte[64 * 1024];
             sample[0] = (byte) checksum.get();
+            allocationSink = sample; // Escape the array so the JIT cannot eliminate the allocation.
             checksum.addAndGet(sample[0] + 1);
         }
     }
