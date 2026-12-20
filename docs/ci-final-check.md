@@ -5,7 +5,7 @@ A successful latest implementation workflow should show:
 - Gson source/test corpus validation (at least 1000 main-source lines, 10+ source and test files);
 - all five ProGuard output JARs present;
 - PMD, SpotBugs and JaCoCo reports generated;
-- javap output generated;
+- javap output and JOL object-layout output generated;
 - premain trace shows ENTER/EXIT, args, elapsedNs, retry attempts 1/2 and successful third attempt;
 - agentmain smoke test dynamically attaches and instruments an annotated method;
 - native child JVM emits SIGSEGV / HotSpot fatal error report;
