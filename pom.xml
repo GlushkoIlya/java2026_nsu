@@ -18,6 +18,17 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>templating-maven-plugin</artifactId><version>3.0.0</version>
+        <executions>
+          <execution><id>filter-gson-java-templates</id><phase>generate-sources</phase><goals><goal>filter-sources</goal></goals>
+            <configuration>
+              <sourceDirectory>${project.basedir}/vendor/gson/gson/src/main/java-templates</sourceDirectory>
+              <outputDirectory>${project.build.directory}/generated-sources/java-templates</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version>
         <executions>
           <execution><id>stage-gson-sources</id><phase>generate-sources</phase><goals><goal>copy-resources</goal></goals>
@@ -36,7 +47,10 @@
         <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version>
         <executions>
           <execution><id>add-gson-library-sources</id><phase>process-sources</phase><goals><goal>add-source</goal></goals>
-            <configuration><sources><source>${project.build.directory}/generated-sources/gson</source></sources></configuration>
+            <configuration><sources>
+              <source>${project.build.directory}/generated-sources/gson</source>
+              <source>${project.build.directory}/generated-sources/java-templates</source>
+            </sources></configuration>
           </execution>
         </executions>
       </plugin>
