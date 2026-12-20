@@ -25,7 +25,7 @@ jobs:
         run: mvn -B verify
       - name: Smoke-test Java agent
         run: |
-          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/classes ru.nsu.glushko.lab07.AgentDemo | tee target/agent-smoke.log
+          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-smoke.log
           grep -q "ENTER greet" target/agent-smoke.log
           grep -q "EXIT greet" target/agent-smoke.log
       - uses: actions/upload-artifact@v4
