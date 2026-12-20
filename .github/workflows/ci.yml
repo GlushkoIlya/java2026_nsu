@@ -1,0 +1,121 @@
+name: Java labs CI
+on:
+  push:
+    branches: [main, "implementation/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Validate external analysis target
+        run: bash scripts/validate_repository.sh --sources-only
+      - name: Clean previous build
+        run: mvn -B clean
+      - name: Build JNI
+        run: bash native/build.sh
+      - name: Test, package, ProGuard scenarios and static analysis
+        run: mvn -B verify
+      - name: Validate ProGuard outputs and source corpus
+        run: bash scripts/validate_repository.sh
+      - name: Inspect lab05 bytecode
+        run: javap -classpath target/classes -c -v ru.nsu.glushko.lab05.BytecodeDemo > target/lab05-bytecode.txt
+      - name: Measure object layout with JOL
+        run: |
+          java -cp "target/classes:$HOME/.m2/repository/org/openjdk/jol/jol-core/0.17/jol-core-0.17.jar" \
+            ru.nsu.glushko.lab01.ObjectLayoutExperiment > target/lab01-object-layout.txt
+          grep -q "shallowInstanceSize=" target/lab01-object-layout.txt
+          grep -q "Reachable object graph footprint" target/lab01-object-layout.txt
+      - name: Smoke-test premain Java agent
+        run: |
+          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar ru.nsu.glushko.lab07.AgentDemo | tee target/agent-premain.log
+          grep -q "ENTER greet args=\[Java\]" target/agent-premain.log
+          grep -q "EXIT greet args=\[Java\] elapsedNs=" target/agent-premain.log
+          grep -q "RETRY retriesTwice attempt=1" target/agent-premain.log
+          grep -q "RETRY retriesTwice attempt=2" target/agent-premain.log
+          grep -q "succeeded after three attempts" target/agent-premain.log
+      - name: Smoke-test dynamic agentmain attach
+        run: |
+          java --add-modules jdk.attach -Djdk.attach.allowAttachSelf=true \
+            -cp target/java2026-labs-1.0-SNAPSHOT-agent.jar \
+            ru.nsu.glushko.lab07.AgentAttachDemo target/java2026-labs-1.0-SNAPSHOT-agent.jar | tee target/agent-agentmain.log
+          grep -q "TracingAgent installed" target/agent-agentmain.log
+          grep -q "ENTER greet args=\[Attach API\]" target/agent-agentmain.log
+      - name: Run isolated native crash demonstration
+        run: bash scripts/run_native_crash.sh
+      - name: Capture heap metrics and plot
+        run: |
+          java -cp target/classes ru.nsu.glushko.lab01.MemoryProbe --samples=30 --delay-ms=10 --output=target/memory.csv
+          python scripts/plot_memory.py target/memory.csv --output target/memory-usage.svg
+      - name: Capture live heap and thread diagnostics
+        run: |
+          java -Xms64m -Xmx256m -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo --seconds=15 > target/lab02-live.log 2>&1 &
+          PID=$!
+          sleep 2
+          jcmd "$PID" VM.version > target/lab02-vm-version.txt
+          jcmd "$PID" GC.class_histogram > target/lab02-class-histogram.txt
+          jcmd "$PID" Thread.print > target/lab02-jcmd-threads.txt
+          jstack -l "$PID" > target/lab02-jstack.txt
+          jmap -dump:live,format=b,file=target/lab02-live-heap.hprof "$PID"
+          wait "$PID"
+      - name: Capture JFR profiler recording
+        run: |
+          java -cp target/classes ru.nsu.glushko.lab08.ThreadPuzzle --profile --forever > target/lab08-profile-workload.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          sleep 1
+          jcmd "$PID" JFR.start name=lab08 settings=profile duration=5s filename="$PWD/target/lab08.jfr"
+          sleep 7
+          test -s target/lab08.jfr
+          jfr summary target/lab08.jfr > target/lab08-jfr-summary.txt
+      - name: Run full Java/C matrix benchmarks
+        run: bash scripts/run_matrix_benchmarks.sh target/matrix-benchmarks.txt
+      - name: Run bounded heap-dump demonstration
+        run: |
+          mkdir -p target/oom
+          set +e
+          java -Xms16m -Xmx32m -XX:+HeapDumpOnOutOfMemoryError \
+            -XX:HeapDumpPath=target/oom/heap-after-oom.hprof \
+            -cp target/classes ru.nsu.glushko.lab02.HeapAndThreadsDemo --oom
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test -s target/oom/heap-after-oom.hprof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-reports
+          path: |
+            target/site/
+            target/*proguard-*.jar
+            target/agent-premain.log
+            target/agent-agentmain.log
+            target/lab05-bytecode.txt
+            target/lab01-object-layout.txt
+            target/memory.csv
+            target/memory-usage.svg
+            target/lab02-live.log
+            target/lab02-live-heap.hprof
+            target/lab02-vm-version.txt
+            target/lab02-class-histogram.txt
+            target/lab02-jcmd-threads.txt
+            target/lab02-jstack.txt
+            target/lab08.jfr
+            target/lab08-jfr-summary.txt
+            target/lab08-profile-workload.log
+            target/matrix-benchmarks.txt
+            target/oom/heap-after-oom.hprof
+            target/native-crash/hs_err_pid*.log
+          if-no-files-found: ignore

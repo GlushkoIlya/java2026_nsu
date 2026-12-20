@@ -1,0 +1,3 @@
+[submodule "vendor/gson"]
+	path = vendor/gson
+	url = https://github.com/google/gson.git
