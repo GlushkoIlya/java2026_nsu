@@ -3,7 +3,7 @@
 Ветка содержит реализации заданий, воспроизводимые скрипты и автоматическую проверку GitHub Actions. Последняя проверяемая конфигурация workflow выполняет Linux x86_64 / Java 17 build, тесты и demonstration captures. GUI-шаги перечислены отдельно; для них нельзя подменять реальную демонстрацию текстовым описанием.
 
 ## Реализовано в исходниках
-- ДЗ-01: непрерывный sampler max/total/free/used, скользящий набор объектов с массивами и строками, CSV, SVG-график и алгоритм оценки shallow/retained size.
+- ДЗ-01: непрерывный sampler max/total/free/used, скользящий набор объектов с массивами и строками, CSV, SVG-график, JOL measurements empty/primitive/reference/array objects and reachable graph footprint, алгоритм оценки shallow/retained size.
 - ДЗ-02: singleton, Bean с полями/массивами/ArrayList/self-link, worker-created Bean и singleton в каждом спящем потоке, кольцо ссылок, OOM thread и команды jmap/jstack/jcmd/jconsole.
 - ДЗ-03: JNI headers/build, Java Bean, вызов Java-метода из C, изменение Java-поля, UTF-16 string length, malloc/free 1 KiB, native struct lifecycle, native exception chain, отдельные native crash и native OOM entry points.
 - ДЗ-04: Java Matrix и C struct, случайные входы (фиксированный seed для воспроизводимости), 128/1024, корректность каждого элемента, warm-up/median/repeats, C flags -O0/-O2/-O3.
@@ -27,7 +27,7 @@ Workflow .github/workflows/ci.yml выполняет:
 10. Полный Java/C benchmark размеров 128 и 1024 с gcc -O0, -O2, -O3.
 11. Отдельный ограниченный Java OOM-процесс и HPROF heap dump.
 
-CI artifact lab-reports включает analyzer reports, ProGuard JARs, agent logs, javap listing, heap CSV/SVG, live heap dump, thread dumps, JFR recording/summary, matrix benchmark measurements, OOM HPROF и native JVM error log.
+CI artifact lab-reports включает analyzer reports, ProGuard JARs, agent logs, javap/JOL listings, heap CSV/SVG, live heap dump, thread dumps, JFR recording/summary, matrix benchmark measurements, OOM HPROF и native JVM error log.
 
 ## Требует фактической GUI-демонстрации
 1. MAT/VisualVM/IntelliJ: открыть heap dump, исследовать Histogram, Dominator Tree, Path to GC Roots и shallow/retained size; протокол docs/lab02-diagnostics.md.
