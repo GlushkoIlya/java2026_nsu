@@ -6,6 +6,7 @@ import javassist.CtMethod;
 import javassist.CtNewMethod;
 import javassist.LoaderClassPath;
 import javassist.Modifier;
+import javassist.bytecode.AnnotationsAttribute;
 import java.io.ByteArrayInputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.IllegalClassFormatException;
@@ -23,10 +24,16 @@ public final class TracingAgent {
         System.out.println("TracingAgent installed");
     }
 
-    /** Generic sneaky throw preserves the original Throwable type and declared API. */
+    /** Re-throws the same Throwable without changing the instrumented method's declared signature. */
     @SuppressWarnings("unchecked")
-    public static <T extends Throwable> void sneakyThrow(Throwable throwable) throws T {
-        throw (T) throwable;
+    public static RuntimeException unchecked(Throwable failure) {
+        TracingAgent.<RuntimeException>throwAny(failure);
+        return new RuntimeException("unreachable");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> void throwAny(Throwable failure) throws T {
+        throw (T) failure;
     }
 
     static final class TraceTransformer implements ClassFileTransformer {
@@ -48,7 +55,9 @@ public final class TracingAgent {
 
                 boolean changed = false;
                 for (CtMethod method : type.getDeclaredMethods()) {
-                    if (!method.hasAnnotation(Trace.class)
+                    AnnotationsAttribute annotations = (AnnotationsAttribute)
+                            method.getMethodInfo().getAttribute(AnnotationsAttribute.visibleTag);
+                    if (annotations == null || annotations.getAnnotation(Trace.class.getName()) == null
                             || Modifier.isNative(method.getModifiers())
                             || Modifier.isAbstract(method.getModifiers())) continue;
 
@@ -58,10 +67,13 @@ public final class TracingAgent {
                     method.setName(implementationName);
                     wrapper.setBody(wrapperBody(type, originalName, implementationName, wrapper));
                     type.addMethod(wrapper);
+                    System.out.println("TracingAgent transformed " + className + "#" + originalName);
                     changed = true;
                 }
                 return changed ? type.toBytecode() : null;
             } catch (Exception exception) {
+                System.err.println("TracingAgent failed to transform " + className);
+                exception.printStackTrace(System.err);
                 IllegalClassFormatException failure =
                         new IllegalClassFormatException("Cannot instrument " + className + ": " + exception);
                 failure.initCause(exception);
@@ -85,8 +97,7 @@ public final class TracingAgent {
                     + "   __traceAttempt++;"
                     + "   if (__traceAttempt < 3) { System.out.println(\"RETRY " + methodName
                     + " attempt=\" + __traceAttempt); continue; }"
-                    + "   ru.nsu.glushko.lab07.TracingAgent.<java.lang.RuntimeException>sneakyThrow(__traceFailure);"
-                    + "   throw new java.lang.AssertionError(\"unreachable\");"
+                    + "   throw ru.nsu.glushko.lab07.TracingAgent.unchecked(__traceFailure);"
                     + " } } } finally {"
                     + " System.out.println(\"EXIT " + methodName + " args=\" + java.util.Arrays.deepToString($args)"
                     + " + \" elapsedNs=\" + (System.nanoTime() - __traceStart)); } }";
