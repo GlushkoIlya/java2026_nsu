@@ -17,13 +17,23 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Clean previous build
+        run: mvn -B clean
       - name: Build JNI
         run: bash native/build.sh
-      - name: Test and static analysis
-        run: mvn -B clean verify
+      - name: Test, package, agent and static analysis
+        run: mvn -B verify
+      - name: Smoke-test Java agent
+        run: |
+          java -javaagent:target/java2026-labs-1.0-SNAPSHOT-agent.jar -cp target/classes ru.nsu.glushko.lab07.AgentDemo | tee target/agent-smoke.log
+          grep -q "ENTER greet" target/agent-smoke.log
+          grep -q "EXIT greet" target/agent-smoke.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lab-reports
-          path: target/site/
+          path: |
+            target/site/
+            target/*proguard.jar
+            target/agent-smoke.log
           if-no-files-found: ignore
