@@ -1,0 +1,1 @@
+Run CI with all lab source files present.
